@@ -1,0 +1,312 @@
+#mari-viewer-settings-root { color: var(--marinara-chat-chrome-panel-text, var(--foreground)); font-family: inherit; }
+.mari-viewer-trigger { flex: 0 0 auto; position: fixed; z-index: 44; }
+.mari-viewer-menu-row { min-height: 44px; padding-block: 4px; }
+.mari-viewer-menu-row .mari-viewer-trigger { position: relative; z-index: auto; }
+.mari-viewer-compact-menu { display: flex; flex-direction: column; align-items: center; margin-top: 8px; }
+.mari-viewer-trigger-host { position: absolute; z-index: 45; top: .5rem; right: .5rem; pointer-events: auto; }
+/* Host classes own the shell and buttons; extension CSS only arranges content.
+   Match ChatSettingsDrawer's neutral surface aliases so custom themes apply. */
+.mari-viewer-panel, .mari-viewer-dock {
+  --background: var(--marinara-chat-chrome-panel-bg);
+  --border: var(--marinara-chat-chrome-panel-border);
+  --card: var(--marinara-chat-chrome-panel-bg);
+  --foreground: var(--marinara-chat-chrome-panel-text);
+  --muted-foreground: var(--marinara-chat-chrome-panel-muted);
+  --accent: var(--marinara-chat-chrome-highlight-bg);
+  --primary: var(--marinara-chat-chrome-highlight-text);
+  --ring: var(--marinara-chat-chrome-focus-ring);
+  color: var(--foreground);
+  font-size: .75rem;
+}
+.mari-viewer-panel {
+  position: fixed; z-index: 90; top: 4.5rem; right: 1rem;
+  display: flex; width: min(24rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 6rem); flex-direction: column; overflow: hidden;
+  overscroll-behavior: contain;
+}
+.mari-viewer-header, .mari-viewer-footer, .mari-viewer-preset-actions,
+.mari-viewer-tabs, .mari-viewer-toggle-row, .mari-viewer-color-row,
+.mari-viewer-window-controls { display: flex; align-items: center; gap: .375rem; }
+.mari-viewer-header { justify-content: space-between; flex-shrink: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.mari-viewer-header h2 { margin: 0; font-size: .75rem; font-weight: 600; line-height: 1.25; }
+/* This shell clips scrolling content, so keep the native corner hit area inside it. */
+.mari-viewer-panel > .mari-window__resize-handle[data-edge="se"] { right: 2px; bottom: 2px; }
+.mari-viewer-panel > .mari-window__resize-handle .mari-window__resize-grip { right: 0; bottom: 0; }
+.mari-viewer-panel-body { display: flex; flex-direction: column; gap: .75rem; padding: .75rem 1rem; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.mari-viewer-preset-section, .mari-viewer-style-card { display: grid; gap: .625rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+.mari-viewer-style-card:last-child { border-bottom: 0; }
+.mari-viewer-preset-section h3, .mari-viewer-style-card h3 { margin: 0; font-size: .75rem; font-weight: 600; color: var(--foreground); }
+.mari-viewer-toggle-row, .mari-viewer-color-row { flex-wrap: wrap; }
+.mari-viewer-button { cursor: pointer; padding: .375rem .625rem; font-family: inherit; font-size: .6875rem; }
+.mari-viewer-button.danger:hover { color: var(--destructive); }
+.mari-viewer-button.active, .mari-viewer-button[aria-selected="true"] { background: var(--marinara-chat-chrome-button-bg-active); color: var(--marinara-chat-chrome-button-text-active); border-color: var(--marinara-chat-chrome-button-border-active); }
+.mari-viewer-button:disabled { cursor: not-allowed; }
+.mari-viewer-tabs { gap: .25rem; }
+.mari-viewer-tabs .mari-viewer-button { flex: 1; }
+.mari-viewer-tab-content, .mari-viewer-field, .mari-viewer-range { display: grid; gap: .625rem; }
+.mari-viewer-field, .mari-viewer-range { gap: .25rem; }
+.mari-viewer-panel-body input:not([type="checkbox"]):not([type="range"]):not([type="color"]), .mari-viewer-panel-body select {
+  width: 100%; min-width: 0; min-height: 2rem; border: 1px solid var(--marinara-chat-chrome-input-border);
+  border-radius: .5rem; background: var(--marinara-chat-chrome-input-bg); color: var(--foreground);
+  font-family: inherit; font-size: .75rem; padding: .375rem .625rem;
+}
+.mari-viewer-panel-body :is(input,select):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.mari-viewer-stepper-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: .5rem; min-height: 2.25rem; }
+.mari-viewer-stepper-slider { grid-column: 1 / -1; margin: 0; }
+.mari-viewer-stepper-label, .mari-viewer-label, .mari-viewer-range > span { font-size: .6875rem; font-weight: 500; }
+.mari-viewer-stepper-value { min-width: 3rem; color: var(--foreground); font-size: .75rem; text-align: right; font-variant-numeric: tabular-nums; }
+.mari-viewer-stepper-actions { display: flex; gap: .25rem; }
+.mari-viewer-button.stepper { width: 1.75rem; min-height: 1.75rem; padding: 0; font-size: 1rem; }
+.mari-viewer-color-control { display: flex; align-items: center; gap: .375rem; }
+.mari-viewer-color-control input[type="color"] { width: 1.75rem; height: 1.75rem; border: 1px solid var(--border); border-radius: .5rem; background: transparent; padding: .125rem; cursor: pointer; }
+.mari-viewer-help, .mari-viewer-notice { margin: 0; color: var(--muted-foreground); font-size: .625rem; line-height: 1.5; }
+.mari-viewer-panel > .mari-viewer-notice { flex-shrink: 0; padding: .5rem 1rem 0; }
+.mari-viewer-dock [data-mari-viewer-dock-body] > .mari-viewer-notice { padding: .5rem 0 0; }
+.mari-viewer-notice:empty { display: none; }
+.mari-viewer-notice[data-kind="error"] { color: var(--destructive); }
+.mari-viewer-check { display: inline-flex; min-height: 1.75rem; align-items: center; gap: .375rem; font-size: .6875rem; }
+.mari-viewer-check input[type="checkbox"] { accent-color: var(--primary); }
+.mari-viewer-panel-body input[type="range"] { width: 100%; accent-color: var(--primary); }
+.mari-viewer-footer { flex-wrap: wrap; padding-top: .5rem; }
+.mari-viewer-dock { order: 2147483647; flex-shrink: 0; }
+.mari-viewer-dock-header { display: flex; width: 100%; align-items: center; gap: .5rem; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.mari-viewer-dock-toggle { display: flex; flex: 1; min-width: 0; gap: .5rem; align-items: center; text-align: left; background: transparent; border: 0; color: inherit; padding: 0; font: inherit; cursor: pointer; }
+.mari-viewer-dock-toggle svg { flex-shrink: 0; }
+.mari-viewer-dock-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.mari-viewer-dock [data-mari-viewer-dock-body][hidden] { display: none; }
+.mari-viewer-dock .mari-viewer-panel-body { overflow: visible; padding: .5rem 0 .75rem; }
+[data-mari-viewer-drop-target] { outline: 2px solid var(--marinara-chat-chrome-focus-ring); outline-offset: -2px; }
+@media (max-width: 767px) {
+  .mari-viewer-panel { top: .5rem; right: .5rem; left: .5rem; width: auto; max-height: calc(50dvh - .75rem); }
+  .mari-viewer-panel > .mari-window__resize-handle { display: none; }
+  .mari-viewer-header, .mari-viewer-dock-header { touch-action: auto; cursor: auto; }
+}
+
+html[data-mari-viewer-topbar-hidden] header[data-component="TopBar"],
+html[data-mari-viewer-topbar-hidden] [data-mari-viewer-safe-area] {
+  display: none !important;
+}
+
+[data-mari-viewer-mobile-music-hidden] > * {
+  display: none !important;
+}
+
+/* When this extension owns the RP-room background, hide Marinara's own
+   CrossfadeBackground images (including the built-in Black.jpg fallback).
+   The attribute disappears immediately when the extension/background override
+   is disabled, so the host background returns without altering Marinara data. */
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-background-override] > .mari-background {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-background-override],
+[data-component="ChatArea.Roleplay"] > [data-chat-mode="roleplay"].mari-chat-area[data-mari-viewer-active="true"][data-mari-viewer-background-override] {
+  /* Match the Convo viewer: the chosen color is the solid base and the photo
+     is a separate translucent layer above it. Lower photo opacity therefore
+     reveals more of the chosen background color instead of Marinara/Theme BG.
+
+     Minimal-theme's light-mode rule targets ChatArea.Roleplay .mari-chat-area
+     with !important and has higher specificity than the generic selector above.
+     The second selector mirrors Marinara 2.4.4's actual RP DOM and intentionally
+     outranks that theme rule only while this extension owns the background. */
+  background: var(--mari-viewer-background-color, var(--background)) !important;
+  isolation: isolate;
+  position: relative;
+}
+
+/* Some themes paint an opaque background on an inner chat surface. Keep only
+   those nested surfaces transparent while this extension owns the RP background. */
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-background-override] .mari-chat-area {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Native RP overlay/vignette effects sit above custom backgrounds and can tint
+   the blend. Disable them only while the extension owns the room background. */
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-background-override] > .rpg-overlay {
+  background: transparent !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-background-override] > .rpg-vignette {
+  display: none !important;
+}
+
+.mari-viewer-background-layer {
+  /* The RP surface is already an isolated stacking context in Marinara 2.4.4.
+     Keep the custom photo behind Marinara's existing content/layers instead of
+     rewriting every direct child's z-index. This preserves message visibility
+     while still placing the translucent photo above the selected base color. */
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  pointer-events: none;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] :is(.mari-message-content, .translation-text) {
+  color: var(--mari-viewer-general-color, inherit) !important;
+  font-family: var(--mari-viewer-font-family, inherit) !important;
+  font-size: var(--mari-viewer-font-size, inherit) !important;
+  font-weight: var(--mari-viewer-general-weight, inherit) !important;
+  letter-spacing: var(--mari-viewer-letter-spacing, normal) !important;
+  line-height: var(--mari-viewer-line-height, inherit) !important;
+  text-decoration: none !important;
+  font-style: var(--mari-viewer-general-font-style, inherit) !important;
+}
+
+/* Apply the selected room font to Marinara's composer only when the user
+   explicitly enables the input-font option. When it is off (the default),
+   no composer font rule is emitted, so the active Marinara theme stays in charge. */
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-input-font] :is(.mari-chat-input-textarea, textarea[data-chat-composer="true"]) {
+  font-family: var(--mari-viewer-font-family, inherit) !important;
+}
+
+/* Keep the small message header metadata in the same selected room font.
+   This covers the speaker name, timestamp, model/token/generation label,
+   and equivalent metadata in alternate message layouts without changing size/color. */
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] :is(
+  .mari-roleplay-message-body .mari-message-name,
+  .mari-roleplay-message-body .mari-message-name ~ span,
+  .mari-message-meta,
+  .mari-message-meta *,
+  .mari-message-timestamp
+) {
+  font-family: var(--mari-viewer-font-family, inherit) !important;
+}
+
+/* Some custom themes use hanging-punctuation, which can push an opening quote
+   or bracket outside the clipped message column. Keep the first visible glyph
+   inside the message box while this extension is active. */
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] :is(.mari-message-content, .translation-text) {
+  hanging-punctuation: none !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] [data-mari-viewer-general] {
+  text-decoration: var(--mari-viewer-general-decoration, none) !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] :is(.mari-message-content, .translation-text),
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] :is(.mari-message-content, .translation-text) span {
+  background-color: var(--mari-viewer-general-background, transparent);
+}
+
+/* Dialogue weight is independent of optional color/underline/italic styles.
+   Keep the host's dialogue color when all optional styles are unset. */
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] [data-mari-viewer-dialogue-weight] {
+  font-weight: var(--mari-viewer-dialogue-weight, normal) !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] [data-mari-viewer-dialogue] {
+  color: var(--mari-viewer-dialogue-color, inherit) !important;
+  -webkit-text-fill-color: var(--mari-viewer-dialogue-color, currentColor) !important;
+  background-color: var(--mari-viewer-dialogue-background, transparent);
+  text-decoration: var(--mari-viewer-dialogue-decoration, none) !important;
+  font-style: var(--mari-viewer-dialogue-font-style, normal) !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] :is(.mari-message-content, .translation-text) em {
+  color: var(--mari-viewer-emphasis-color, inherit) !important;
+  background-color: var(--mari-viewer-emphasis-background, transparent);
+  font-weight: var(--mari-viewer-emphasis-weight, normal) !important;
+  text-decoration: var(--mari-viewer-emphasis-decoration, none) !important;
+  font-style: var(--mari-viewer-emphasis-font-style, normal) !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] [data-mari-viewer-thought] {
+  color: var(--mari-viewer-thought-color, inherit) !important;
+  /* This must override the broader general span background rule above. */
+  background-color: var(--mari-viewer-thought-background, transparent) !important;
+  font-weight: var(--mari-viewer-thought-weight, normal) !important;
+  text-decoration: var(--mari-viewer-thought-decoration, none) !important;
+  font-style: var(--mari-viewer-thought-font-style, normal) !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] [data-chat-scroll] {
+  padding-left: var(--mari-viewer-horizontal-padding, inherit) !important;
+  padding-right: var(--mari-viewer-horizontal-padding, inherit) !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-break="character"] :is(.mari-message-content, .translation-text) {
+  overflow-wrap: anywhere !important;
+  word-break: break-all !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-break="word"] :is(.mari-message-content, .translation-text) {
+  overflow-wrap: normal !important;
+  word-break: keep-all !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-bubble="hidden"] :is(.mari-rp-bubble, .mari-message-narrator .mari-message-bubble) {
+  border-color: transparent !important;
+  background: transparent !important;
+  background-image: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-bubble="visible"] :is(.mari-rp-bubble, .mari-message-narrator .mari-message-bubble) {
+  border: 1px solid color-mix(in srgb, var(--border) 76%, transparent) !important;
+  background: var(--mari-viewer-bubble-background, color-mix(in srgb, var(--card) 94%, transparent)) !important;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--background) 36%, transparent) !important;
+}
+
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] :is(.mari-message-content, .translation-text),
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] [data-mari-viewer-general],
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] [data-mari-viewer-dialogue],
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] :is(.mari-message-content, .translation-text) em,
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"] [data-mari-viewer-thought] {
+  /* Keep RP viewer underlines slim, slightly lower than the glyphs, and
+     continuous through descenders instead of Safari/browser ink-skipping gaps. */
+  text-decoration-thickness: 0.4px !important;
+  text-underline-offset: 0.24em !important;
+  text-decoration-skip-ink: none !important;
+}
+
+
+.mari-viewer-panel-body select { height: 2rem; }
+
+/* Same transparent icon toolbar as ChatSettingsDrawer's profile actions. */
+.mari-viewer-preset-selection { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.mari-viewer-preset-actions { gap: .25rem; flex-wrap: nowrap; }
+.mari-viewer-preset-action { display: flex; flex: 1; align-items: center; justify-content: center; min-width: 0; padding: .375rem; border: 0; border-radius: calc(var(--radius) - .125rem); background: transparent; color: var(--muted-foreground); cursor: pointer; transition: background-color 150ms, color 150ms; }
+.mari-viewer-preset-action:hover { background: var(--accent); color: var(--foreground); }
+.mari-viewer-preset-action[data-preset-action="delete"]:hover { background: color-mix(in srgb, var(--destructive) 15%, transparent); color: var(--destructive); }
+.mari-viewer-preset-action:disabled { cursor: not-allowed; opacity: .4; }
+.mari-viewer-preset-action:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.mari-viewer-preset-divider { flex-shrink: 0; width: 1px; height: 1rem; margin: 0 .25rem; background: var(--border); }
+.mari-viewer-footer .mari-chrome-control--primary { min-height: 2rem; padding: .375rem .625rem; }
+
+/* Native Markdown already identifies single-backtick text; no DOM scan needed. */
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-backtick-style] :is(.mari-message-content, .translation-text) code.mari-md-inline-code:not(pre code) {
+  color: var(--mari-viewer-backtick-color, inherit) !important;
+  -webkit-text-fill-color: var(--mari-viewer-backtick-color, currentColor) !important;
+  background-color: var(--mari-viewer-backtick-background, transparent) !important;
+  font-weight: var(--mari-viewer-backtick-weight, normal) !important;
+  text-decoration: var(--mari-viewer-backtick-decoration, none) !important;
+  font-style: var(--mari-viewer-backtick-font-style, normal) !important;
+  text-decoration-thickness: 0.4px !important;
+  text-underline-offset: 0.24em !important;
+  text-decoration-skip-ink: none !important;
+}
+
+/* Only the first line of each paragraph is indented. Cues after hard breaks
+   have no text content, so copying/saving the message preserves its source. */
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-paragraph-indent] :is(.mari-message-content, .translation-text),
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-paragraph-indent] :is(.mari-message-content, .translation-text) :is(p,div,blockquote) {
+  text-indent: 1em !important;
+}
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-paragraph-indent] :is(.mari-message-content, .translation-text) :is(pre,ul,ol,li,table,h1,h2,h3,h4,h5,h6) {
+  text-indent: 0 !important;
+}
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-paragraph-indent] [data-mari-viewer-indent] {
+  display: inline-block; width: 1em; height: 0; padding: 0; margin: 0;
+  text-indent: 0; background: transparent !important; pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .mari-viewer-trigger-host { right: calc(.5rem + var(--mari-window-bubble-size, 2.25rem) + .5rem); }
+}
