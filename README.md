@@ -2,16 +2,16 @@
 
 RP 채팅방마다 글자·배경·말풍선·상단바 표시를 조절하는 Marinara Engine 브라우저 확장입니다.
 
-- 공개 버전: v1.3.0
-- Marinara Engine v2.5.0에서 작업했습니다.
+- 공개 버전: v1.3.1
+- Marinara Engine v2.5.2에서 작업했습니다.
 - 설치 방식: GitHub 확장 관리자 또는 ZIP 직접 설치
 
-[v1.3.0 ZIP 다운로드](https://github.com/you2-use/rp-viewer/releases/download/v1.3.0/RP-Viewer-Settings.personal-extension.zip) · [릴리스 안내](https://github.com/you2-use/rp-viewer/releases/tag/v1.3.0)
+[v1.3.1 ZIP 다운로드](https://github.com/you2-use/rp-viewer/releases/download/v1.3.1/RP-Viewer-Settings.personal-extension.zip) · [릴리스 안내](https://github.com/you2-use/rp-viewer/releases/tag/v1.3.1)
 
 ## 주요 기능
 
 - RP방별로 글자 크기, 줄 간격, 자간, 좌우 여백, 줄바꿈과 문단 들여쓰기를 설정합니다.
-- 일반 글·대사·강조·속마음·백틱 인라인 코드의 글자색, 배경색, 굵게, 밑줄, 기울임을 설정합니다.
+- 일반 글·대사·강조·속마음·백틱 인라인 코드의 글자색, 배경색, 굵게, 밑줄, 기울임을 설정합니다. 일반 글자색을 설정하면 메시지 상단의 타임스탬프와 모델·토큰·생성 시간 표시에도 같은 색상이 적용됩니다.
 - 채팅방 배경색·배경 사진·말풍선·상단바 표시를 설정합니다.
 - 현재 방 설정을 프리셋으로 저장, 수정, 가져오기, 내보내기, 삭제합니다.
 - 데스크톱에서 뷰어 버튼과 별도 설정 창의 위치·크기를 방별로 기억합니다.
@@ -42,7 +42,7 @@ RP 채팅방마다 글자·배경·말풍선·상단바 표시를 조절하는 M
 
 ## ZIP으로 직접 설치
 
-1. [v1.3.0 ZIP 다운로드](https://github.com/you2-use/rp-viewer/releases/download/v1.3.0/RP-Viewer-Settings.personal-extension.zip)로 설치 파일을 받습니다.
+1. [v1.3.1 ZIP 다운로드](https://github.com/you2-use/rp-viewer/releases/download/v1.3.1/RP-Viewer-Settings.personal-extension.zip)로 설치 파일을 받습니다.
 2. ZIP을 미리 풀지 않습니다.
 3. Marinara에서 **설정 → 애드온 → 외부 확장 → 확장 파일 가져오기**를 엽니다.
 4. 내려받은 `RP-Viewer-Settings.personal-extension.zip`을 선택합니다.

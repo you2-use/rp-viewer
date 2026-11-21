@@ -167,15 +167,35 @@ html[data-mari-viewer-topbar-hidden] [data-mari-viewer-safe-area] {
 
 /* Keep the small message header metadata in the same selected room font.
    This covers the speaker name, timestamp, model/token/generation label,
-   and equivalent metadata in alternate message layouts without changing size/color. */
+   and equivalent metadata in alternate message layouts without changing size. */
 [data-chat-mode="roleplay"][data-mari-viewer-active="true"] :is(
   .mari-roleplay-message-body .mari-message-name,
   .mari-roleplay-message-body .mari-message-name ~ span,
+  .mari-roleplay-message-body .mari-message-name ~ time,
   .mari-message-meta,
   .mari-message-meta *,
   .mari-message-timestamp
 ) {
   font-family: var(--mari-viewer-font-family, inherit) !important;
+}
+
+/* Apply the configured general text color to the message header timestamp
+   and model/token/generation metadata while preserving speaker name colors
+   and interactive header controls. Only active when a general color is set. */
+[data-chat-mode="roleplay"][data-mari-viewer-active="true"][data-mari-viewer-general-color] :is(
+  .mari-roleplay-message-body .mari-message-name ~ span:not(:has(button)),
+  .mari-roleplay-message-body .mari-message-name ~ span:not(:has(button)) *,
+  .mari-roleplay-message-body .mari-message-name ~ time,
+  .mari-roleplay-message-body .mari-message-name ~ time *,
+  .mari-message-meta > span:not(:has(button)),
+  .mari-message-meta > span:not(:has(button)) *,
+  .mari-message-meta > time,
+  .mari-message-meta > time *,
+  .mari-message-timestamp,
+  .mari-message-timestamp *
+) {
+  color: var(--mari-viewer-general-color) !important;
+  -webkit-text-fill-color: var(--mari-viewer-general-color) !important;
 }
 
 /* Some custom themes use hanging-punctuation, which can push an opening quote

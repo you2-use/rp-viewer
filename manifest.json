@@ -3,7 +3,7 @@
   "version": 1,
   "config": {
     "name": "RP방 뷰어 설정",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "description": "Marinara Engine RP 채팅방별 뷰어 설정",
     "runtime": "client",
     "enabled": false,

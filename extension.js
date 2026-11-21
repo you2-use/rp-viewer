@@ -762,6 +762,7 @@ function applySettings(root, settings) {
     Boolean(settings.enabled && settings.text.applyFontToInput && cssFontFamily),
   );
   root.toggleAttribute("data-mari-viewer-paragraph-indent", Boolean(settings.enabled && settings.text.paragraphIndent));
+  root.toggleAttribute("data-mari-viewer-general-color", Boolean(settings.enabled && settings.theme.general.color));
   const backtick = settings.theme.backtick;
   root.toggleAttribute("data-mari-viewer-backtick-style", Boolean(settings.enabled && (backtick.color || backtick.backgroundColor || backtick.bold || backtick.underline || backtick.italic)));
   styleValue(root, "--mari-viewer-font-size", `${settings.text.fontSizePx}px`);
@@ -797,6 +798,7 @@ function clearSettings(targetRoot = appliedRoot ?? currentRoleplayRoot()) {
     root.removeAttribute("data-mari-viewer-background-override");
     root.removeAttribute("data-mari-viewer-input-font");
     root.removeAttribute("data-mari-viewer-paragraph-indent");
+    root.removeAttribute("data-mari-viewer-general-color");
     root.removeAttribute("data-mari-viewer-backtick-style");
     delete root.dataset.mariViewerBubble;
     delete root.dataset.mariViewerBreak;
