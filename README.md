@@ -2,11 +2,11 @@
 
 RP 채팅방마다 글자·배경·말풍선·상단바 표시를 조절하는 Marinara Engine 브라우저 확장입니다.
 
-- 공개 버전: v1.3.1
+- 공개 버전: v1.3.3
 - Marinara Engine v2.5.2에서 작업했습니다.
 - 설치 방식: GitHub 확장 관리자 또는 ZIP 직접 설치
 
-[v1.3.1 ZIP 다운로드](https://github.com/you2-use/rp-viewer/releases/download/v1.3.1/RP-Viewer-Settings.personal-extension.zip) · [릴리스 안내](https://github.com/you2-use/rp-viewer/releases/tag/v1.3.1)
+[v1.3.3 ZIP 다운로드](https://github.com/you2-use/rp-viewer/releases/download/v1.3.3/RP-Viewer-Settings.personal-extension.zip) · [릴리스 안내](https://github.com/you2-use/rp-viewer/releases/tag/v1.3.3)
 
 ## 주요 기능
 
@@ -42,7 +42,7 @@ RP 채팅방마다 글자·배경·말풍선·상단바 표시를 조절하는 M
 
 ## ZIP으로 직접 설치
 
-1. [v1.3.1 ZIP 다운로드](https://github.com/you2-use/rp-viewer/releases/download/v1.3.1/RP-Viewer-Settings.personal-extension.zip)로 설치 파일을 받습니다.
+1. [v1.3.3 ZIP 다운로드](https://github.com/you2-use/rp-viewer/releases/download/v1.3.3/RP-Viewer-Settings.personal-extension.zip)로 설치 파일을 받습니다.
 2. ZIP을 미리 풀지 않습니다.
 3. Marinara에서 **설정 → 애드온 → 외부 확장 → 확장 파일 가져오기**를 엽니다.
 4. 내려받은 `RP-Viewer-Settings.personal-extension.zip`을 선택합니다.

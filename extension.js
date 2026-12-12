@@ -315,7 +315,6 @@ let applyFrame = 0;
 let previewFrame = 0;
 let navigationFrame = 0;
 let presetImportInput = null;
-let decorationFrame = 0;
 let ignoringOwnMutations = false;
 let triggerButton = null;
 let triggerHost = null;
@@ -522,16 +521,93 @@ function toCssFontFamilyValue(family) {
   return `"${cleanFamily.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-function restoreThoughts(root) {
-  root.querySelectorAll("[data-mari-viewer-thought]").forEach((node) => {
-    node.replaceWith(document.createTextNode(node.textContent ?? ""));
-  });
+/*
+ * Marinara renders messages with React, which keeps writing streamed text into
+ * the same text nodes. Detaching or moving such a node makes every later chunk
+ * invisible and leaves the old partial copy on screen. Keep the host node in
+ * place, empty it, and show the decorated copy right behind it between two
+ * comment markers. React never renders an empty text node, so any other value
+ * means the host has written new text since the copy was made.
+ *
+ * Copies are updated in place. Replacing a whole message on every chunk removes
+ * the element the browser anchors the reading position to, and WebKit then
+ * scrolls back to the top of the message or past the text being read.
+ */
+const hostTextCopies = new WeakMap();
+
+function restoreHostText({ node, source, start, end }) {
+  hostTextCopies.delete(node);
+  hostTextCopies.delete(start);
+  if (start.parentNode && start.parentNode === end.parentNode) {
+    while (start.nextSibling && start.nextSibling !== end) start.nextSibling.remove();
+  }
+  start.remove();
+  end.remove();
+  if (node.nodeValue === "") node.nodeValue = source;
 }
 
-function restoreGeneralText(root) {
-  root.querySelectorAll("[data-mari-viewer-general]").forEach((node) => {
-    node.replaceWith(document.createTextNode(node.textContent ?? ""));
-  });
+function restoreText(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  const copies = [];
+  while (walker.nextNode()) {
+    const copy = hostTextCopies.get(walker.currentNode);
+    if (copy) copies.push(copy);
+  }
+  copies.forEach(restoreHostText);
+}
+
+// A copy outlives a text node that the host removes on its own.
+function dropOrphanedCopies(records) {
+  for (const record of records) {
+    for (const node of record.removedNodes) {
+      const copy = hostTextCopies.get(node);
+      if (copy?.node === node && node.nextSibling !== copy.start) restoreHostText(copy);
+    }
+  }
+}
+
+// Make the nodes from `current` up to `end` equal to `wanted`, touching only differences.
+function syncNodes(parent, current, end, wanted) {
+  for (const next of wanted) {
+    if (!current || current === end) {
+      parent.insertBefore(next, end);
+      continue;
+    }
+    const existing = current;
+    current = current.nextSibling;
+    if (existing.nodeType === Node.TEXT_NODE && next.nodeType === Node.TEXT_NODE) {
+      if (existing.nodeValue !== next.nodeValue) existing.nodeValue = next.nodeValue;
+    } else if (existing.cloneNode(false).isEqualNode(next.cloneNode(false))) {
+      syncNodes(existing, existing.firstChild, null, [...next.childNodes]);
+    } else {
+      existing.replaceWith(next);
+    }
+  }
+  while (current && current !== end) {
+    const extra = current;
+    current = current.nextSibling;
+    extra.remove();
+  }
+}
+
+function showHostText(node, copy, source, decorated) {
+  if (!decorated) {
+    if (copy) {
+      copy.source = source;
+      restoreHostText(copy);
+    }
+    return;
+  }
+  if (copy) {
+    copy.source = source;
+    syncNodes(node.parentNode, copy.start.nextSibling, copy.end, decorated);
+  } else {
+    const created = { node, source, start: document.createComment(""), end: document.createComment("") };
+    hostTextCopies.set(node, created);
+    hostTextCopies.set(created.start, created);
+    node.after(created.start, ...decorated, created.end);
+  }
+  if (node.nodeValue !== "") node.nodeValue = "";
 }
 
 function restoreDialogueMarkers(root) {
@@ -543,8 +619,10 @@ function restoreDialogueMarkers(root) {
 
 const DIALOGUE_QUOTE_PAIRS = new Map([["\"", "\""], ["“", "”"], ["«", "»"], ["「", "」"], ["『", "』"]]);
 
+const VIEWER_TEXT_SELECTOR = "[data-mari-viewer-thought], [data-mari-viewer-general], [data-mari-viewer-indent]";
+
 function decorateDialogue(root, settings) {
-  restoreDialogueMarkers(root);
+  const dialogue = new Set();
   const styled = hasDialogueStyle(settings);
   const structuralSelector = "p,div,blockquote,ul,ol,li,table,thead,tbody,tr,td,th,h1,h2,h3,h4,h5,h6,hr,br";
   const candidates = Array.from(
@@ -557,7 +635,7 @@ function decorateDialogue(root, settings) {
   // the first and last paragraphs are dialogue; styling that wrapper would
   // incorrectly turn every paragraph between them into dialogue.
   for (const node of candidates.reverse()) {
-    if (node.closest("code,pre,[data-mari-viewer-thought]")) continue;
+    if (node.matches(VIEWER_TEXT_SELECTOR) || node.closest("code,pre")) continue;
     const rawText = node.textContent ?? "";
     const text = rawText.trim();
     const hostDialogueClass = node.matches("strong.text-black, strong.dark\\:text-white, span.text-black, span.dark\\:text-white");
@@ -567,7 +645,7 @@ function decorateDialogue(root, settings) {
     // is intentionally limited to a simple leaf inline node so a multi-paragraph
     // container cannot be mistaken for one giant quoted passage.
     const hasStructuralChildren = Boolean(node.querySelector(structuralSelector));
-    const hasNestedInlineCandidates = Boolean(node.querySelector("strong,span"));
+    const hasNestedInlineCandidates = Boolean(node.querySelector(`:is(strong,span):not(${VIEWER_TEXT_SELECTOR})`));
     const hasParagraphBreakInText = /\n\s*\n/u.test(rawText);
     const safeQuoteFallback = fullyQuoted
       && !hasStructuralChildren
@@ -575,10 +653,16 @@ function decorateDialogue(root, settings) {
       && !hasParagraphBreakInText;
 
     if (!hostDialogueClass && !safeQuoteFallback) continue;
-    if (!hostDialogueClass && node.querySelector("[data-mari-viewer-dialogue]")) continue;
+    dialogue.add(node);
     node.setAttribute("data-mari-viewer-dialogue-weight", "true");
     if (styled) node.setAttribute("data-mari-viewer-dialogue", "true");
+    else node.removeAttribute("data-mari-viewer-dialogue");
   }
+  root.querySelectorAll("[data-mari-viewer-dialogue], [data-mari-viewer-dialogue-weight]").forEach((node) => {
+    if (dialogue.has(node)) return;
+    node.removeAttribute("data-mari-viewer-dialogue");
+    node.removeAttribute("data-mari-viewer-dialogue-weight");
+  });
 }
 
 function hasThoughtStyle(settings) {
@@ -598,119 +682,128 @@ function needsTextDecoration(settings) {
 }
 
 function decorateTextScope(root, settings) {
-  restoreParagraphIndents(root);
   decorateDialogue(root, settings);
-  decorateThoughts(root, settings);
-  decorateGeneralText(root, settings);
-  if (settings.text.paragraphIndent) decorateParagraphIndents(root);
+  const surfaces = [...(root.matches?.(TEXT_SURFACE_SELECTOR) ? [root] : []), ...root.querySelectorAll(TEXT_SURFACE_SELECTOR)];
+  for (const surface of surfaces) decorateSurface(surface, settings);
 }
 
-function decorateThoughts(root, settings) {
-  restoreThoughts(root);
-  if (!hasThoughtStyle(settings) && !settings.theme.general.underline) return;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+const THOUGHT_PATTERN = /((?<![\p{L}\p{N}_'])'[^'\n]+'(?![\p{L}\p{N}_'])|‘[^’\n]+’)/gu;
+
+function viewerSpan(kind) {
+  return element("span", { attrs: { [`data-mari-viewer-${kind}`]: "true" } });
+}
+
+function indentMarker() {
+  return element("span", { attrs: { "data-mari-viewer-indent": "true", "aria-hidden": "true" } });
+}
+
+// Split text into plain text and one empty inline cue per paragraph that starts after a line break.
+function indentText(source, flow) {
+  if (!flow) return [document.createTextNode(source)];
   const nodes = [];
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    const parent = node.parentElement;
-    if (!parent || !node.nodeValue || (!node.nodeValue.includes("‘") && !node.nodeValue.includes("'"))) continue;
-    if (parent.closest("em,strong,del,code,pre,script,style,[data-mari-viewer-thought]")) continue;
-    if (!parent.closest(".mari-message-content, .translation-text")) continue;
-    nodes.push(node);
-  }
-  for (const node of nodes) {
-    const source = node.nodeValue ?? "";
-    const parts = source.split(/((?<![\p{L}\p{N}_'])'[^'\n]+'(?![\p{L}\p{N}_'])|‘[^’\n]+’)/gu);
-    if (parts.length < 2) continue;
-    const fragment = document.createDocumentFragment();
-    for (const part of parts) {
-      if (!part) continue;
-      if (/^(?<![\p{L}\p{N}_'])'[^'\n]+'(?![\p{L}\p{N}_'])$|^‘[^’\n]+’$/u.test(part)) {
-        const thought = element("span", { attrs: { "data-mari-viewer-thought": "true" } });
-        thought.textContent = part;
-        fragment.append(thought);
-      } else {
-        fragment.append(document.createTextNode(part));
-      }
+  let text = "";
+  for (const part of source.split(/(\r?\n)/u)) {
+    if (part === "\n" || part === "\r\n") {
+      flow.afterBreak = true;
+    } else if (flow.afterBreak && /\S/u.test(part)) {
+      if (text) nodes.push(document.createTextNode(text));
+      nodes.push(indentMarker());
+      text = "";
+      flow.afterBreak = false;
     }
-    node.replaceWith(fragment);
+    text += part;
   }
+  if (text) nodes.push(document.createTextNode(text));
+  return nodes;
+}
+
+// Returns the nodes to show for one host text node, or null when it needs no decoration.
+function decorateText(parent, source, settings, flow) {
+  const underline = settings.theme.general.underline;
+  const thoughts = (hasThoughtStyle(settings) || underline) && !parent.closest("em,strong,del,code,pre,script,style");
+  // A text-decoration drawn on a parent cannot be removed by a child in CSS.
+  // Wrap only ordinary text when general underline is enabled, leaving the
+  // three separately configurable kinds free to opt out.
+  const general = underline && !parent.closest("em,code,pre,script,style,[data-mari-viewer-dialogue]");
+  const nodes = [];
+  // The pattern's only group puts every thought at an odd index.
+  (thoughts ? source.split(THOUGHT_PATTERN) : [source]).forEach((part, index) => {
+    if (!part) return;
+    const content = indentText(part, flow);
+    const kind = index % 2 ? "thought" : general ? "general" : null;
+    if (!kind) {
+      nodes.push(...content);
+      return;
+    }
+    const wrapper = viewerSpan(kind);
+    wrapper.append(...content);
+    nodes.push(wrapper);
+  });
+  return nodes.some((node) => node instanceof Element) ? nodes : null;
+}
+
+function decorateSurface(surface, settings) {
+  const blocks = "p,div,blockquote,pre,ul,ol,li,table,thead,tbody,tr,td,th,h1,h2,h3,h4,h5,h6";
+  const excluded = "pre,script,style,ul,ol,table,h1,h2,h3,h4,h5,h6";
+  const indent = settings.text.paragraphIndent;
+  const walker = document.createTreeWalker(surface, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  // First lines of block elements use CSS text-indent; empty inline cues
+  // cover hard line breaks without altering message text or wrapping flow.
+  const flow = { afterBreak: false };
+  let block = surface;
+  let copyEnd = null;
+  const codeMarkers = new Set();
+  const usedMarkers = new Set();
+  for (const node of nodes) {
+    if (copyEnd) {
+      if (node === copyEnd) copyEnd = null;
+      continue;
+    }
+    if (node.nodeType === Node.COMMENT_NODE) {
+      copyEnd = hostTextCopies.get(node)?.end ?? null;
+      continue;
+    }
+    const parent = node instanceof Element ? node : node.parentElement;
+    if (!parent || parent.closest(TEXT_SURFACE_SELECTOR) !== surface) continue;
+    if (parent.hasAttribute("data-mari-viewer-indent")) {
+      codeMarkers.add(parent);
+      continue;
+    }
+    const nextBlock = parent.closest(blocks);
+    if (nextBlock !== block) { block = nextBlock; flow.afterBreak = false; }
+    const indentable = indent && !parent.closest(excluded);
+    if (!indentable) flow.afterBreak = false;
+    if (node instanceof Element) {
+      if (!indentable) continue;
+      // Markdown removes the first boundary newline after a horizontal rule.
+      // Treat the rule itself as a paragraph break so the body starts indented.
+      if (node.tagName === "BR" || node.tagName === "HR") flow.afterBreak = true;
+      // Insert before inline code, preserving its literal contents and DOM.
+      if (node.tagName === "CODE" && flow.afterBreak && /\S/u.test(node.textContent ?? "")) {
+        if (!codeMarkers.has(node.previousSibling)) node.before(indentMarker());
+        usedMarkers.add(node.previousSibling);
+        flow.afterBreak = false;
+      }
+      continue;
+    }
+    let copy = hostTextCopies.get(node);
+    if (copy && node.nextSibling !== copy.start) {
+      restoreHostText(copy);
+      copy = undefined;
+    }
+    const source = node.nodeValue || copy?.source;
+    if (!source) continue;
+    const inCode = parent.closest("code");
+    if (inCode && /\S/u.test(source)) flow.afterBreak = false;
+    showHostText(node, copy, source, decorateText(parent, source, settings, indentable && !inCode ? flow : null));
+  }
+  for (const marker of codeMarkers) if (!usedMarkers.has(marker)) marker.remove();
 }
 
 function restoreParagraphIndents(root) {
   root.querySelectorAll("[data-mari-viewer-indent]").forEach((node) => node.remove());
-}
-
-function decorateParagraphIndents(root) {
-  const surfaces = [...(root.matches?.(TEXT_SURFACE_SELECTOR) ? [root] : []), ...root.querySelectorAll(TEXT_SURFACE_SELECTOR)];
-  const blocks = "p,div,blockquote,pre,ul,ol,li,table,thead,tbody,tr,td,th,h1,h2,h3,h4,h5,h6";
-  const excluded = "pre,script,style,ul,ol,table,h1,h2,h3,h4,h5,h6";
-  const marker = () => element("span", { attrs: { "data-mari-viewer-indent": "true", "aria-hidden": "true" } });
-  for (const surface of surfaces) {
-    const walker = document.createTreeWalker(surface, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
-    let afterBreak = false;
-    let block = surface;
-    for (const node of nodes) {
-      const parent = node instanceof Element ? node : node.parentElement;
-      if (!parent || parent.closest(TEXT_SURFACE_SELECTOR) !== surface) continue;
-      const nextBlock = parent.closest(blocks);
-      if (nextBlock !== block) { block = nextBlock; afterBreak = false; }
-      if (parent.closest(excluded)) { afterBreak = false; continue; }
-      if (node instanceof Element) {
-        // Markdown removes the first boundary newline after a horizontal rule.
-        // Treat the rule itself as a paragraph break so the body starts indented.
-        if (node.tagName === "BR" || node.tagName === "HR") afterBreak = true;
-        // Insert before inline code, preserving its literal contents and DOM.
-        if (node.tagName === "CODE" && afterBreak && /\S/u.test(node.textContent ?? "")) {
-          node.before(marker()); afterBreak = false;
-        }
-        continue;
-      }
-      if (parent.closest("code")) { if (/\S/u.test(node.nodeValue ?? "")) afterBreak = false; continue; }
-      const source = node.nodeValue ?? "";
-      if (!source || (!afterBreak && !source.includes("\n"))) continue;
-      const fragment = document.createDocumentFragment();
-      let changed = false;
-      for (const part of source.split(/(\r?\n)/u)) {
-        if (!part) continue;
-        if (part === "\n" || part === "\r\n") {
-          afterBreak = true;
-        } else if (afterBreak && /\S/u.test(part)) {
-          fragment.append(marker());
-          changed = true; afterBreak = false;
-        }
-        fragment.append(document.createTextNode(part));
-      }
-      // First lines of block elements use CSS text-indent; empty inline cues
-      // cover hard line breaks without altering message text or wrapping flow.
-      if (changed) node.replaceWith(fragment);
-    }
-  }
-}
-
-function decorateGeneralText(root, settings) {
-  restoreGeneralText(root);
-  // A text-decoration drawn on a parent cannot be removed by a child in CSS.
-  // Wrap only ordinary text when general underline is enabled, leaving the
-  // three separately configurable kinds free to opt out.
-  if (!settings.theme.general.underline) return;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const nodes = [];
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    const parent = node.parentElement;
-    if (!parent || !node.nodeValue) continue;
-    if (!parent.closest(".mari-message-content, .translation-text")) continue;
-    if (parent.closest("em,code,pre,script,style,[data-mari-viewer-dialogue],[data-mari-viewer-thought],[data-mari-viewer-general],[data-mari-viewer-indent]")) continue;
-    nodes.push(node);
-  }
-  for (const node of nodes) {
-    const ordinary = element("span", { attrs: { "data-mari-viewer-general": "true" } });
-    ordinary.textContent = node.nodeValue ?? "";
-    node.replaceWith(ordinary);
-  }
 }
 
 function syncBackground(root, settings) {
@@ -784,9 +877,8 @@ function applySettings(root, settings) {
   if (needsTextDecoration(settings)) decorateTextScope(root, settings);
   else {
     restoreDialogueMarkers(root);
-    restoreThoughts(root);
-    restoreGeneralText(root);
     restoreParagraphIndents(root);
+    restoreText(root);
   }
   appliedRoot = root;
 }
@@ -803,9 +895,8 @@ function clearSettings(targetRoot = appliedRoot ?? currentRoleplayRoot()) {
     delete root.dataset.mariViewerBubble;
     delete root.dataset.mariViewerBreak;
     restoreDialogueMarkers(root);
-    restoreThoughts(root);
-    restoreGeneralText(root);
     restoreParagraphIndents(root);
+    restoreText(root);
     root.querySelector("[data-mari-viewer-background-layer]")?.remove();
     for (const name of Array.from(root.style)) {
       if (name.startsWith("--mari-viewer-")) root.style.removeProperty(name);
@@ -1687,14 +1778,18 @@ function refreshForPage({ renderPanel: rebuildPanel = false, remountIcon = true 
   if (currentInstance.stopped) return;
   ignoringOwnMutations = true;
   structureObserver?.disconnect();
-  contentObserver?.disconnect();
+  if (contentObserver) {
+    const records = contentObserver.takeRecords();
+    dropOrphanedCopies(records);
+    for (const record of records) {
+      addDecorationScope(record.target, false);
+      record.addedNodes.forEach((node) => addDecorationScope(node));
+    }
+    contentObserver.disconnect();
+  }
   observedContentRoot = null;
   const pendingScopes = [...pendingDecorationScopes];
   pendingDecorationScopes.clear();
-  if (decorationFrame) {
-    cancelAnimationFrame(decorationFrame);
-    decorationFrame = 0;
-  }
 
   const nextChatId = currentChatId();
   const chatChanged = nextChatId !== activeChatId;
@@ -1729,7 +1824,7 @@ function refreshForPage({ renderPanel: rebuildPanel = false, remountIcon = true 
     if (currentInstance.stopped) return;
     ignoringOwnMutations = false;
     observeRuntime(root, draft, showPreview);
-    if (needsTextDecoration(draft) && pendingScopes.length) scheduleDecoration(pendingScopes.map((target) => ({ target, addedNodes: [] })));
+    if (needsTextDecoration(draft) && pendingScopes.length) decorateChanges(pendingScopes.map((target) => ({ target, addedNodes: [] })));
   });
 }
 
@@ -2129,31 +2224,23 @@ function addDecorationScope(node, scanChildren = true) {
   }
 }
 
-function scheduleDecoration(records) {
+// Runs in the observer's microtask, before the browser can lay out or paint the
+// host's new text next to its copy. Marinara commits streamed text once per frame.
+function decorateChanges(records) {
   for (const record of records) {
     if (record.target instanceof Element && record.target.closest(`#${VIEWER_ROOT_ID}, [data-mari-viewer-dock]`)) continue;
     addDecorationScope(record.target, false);
     record.addedNodes.forEach((node) => addDecorationScope(node));
   }
-  if (pendingDecorationScopes.size === 0 || decorationFrame) return;
-  decorationFrame = requestAnimationFrame(() => {
-    decorationFrame = 0;
-    if (currentInstance.stopped || !needsTextDecoration(draft)) {
-      pendingDecorationScopes.clear();
-      return;
-    }
-    const scopes = [...pendingDecorationScopes].filter((scope) => scope.isConnected && observedContentRoot?.contains(scope));
-    pendingDecorationScopes.clear();
-    if (scopes.length === 0) return;
+  const scopes = [...pendingDecorationScopes].filter((scope) => scope.isConnected && observedContentRoot?.contains(scope));
+  pendingDecorationScopes.clear();
+  if (scopes.length === 0 || !needsTextDecoration(draft)) return;
 
-    // Disconnect only the narrow transcript observer while our own wrappers are
-    // updated, then resume it. Host-container observers never watch attributes.
-    contentObserver?.disconnect();
-    for (const scope of scopes) decorateTextScope(scope, draft);
-    if (!currentInstance.stopped && observedContentRoot?.isConnected && needsTextDecoration(draft)) {
-      contentObserver?.observe(observedContentRoot, { childList: true, characterData: true, subtree: true });
-    }
-  });
+  // Disconnect only the narrow transcript observer while our own copies are
+  // updated, then resume it. Host-container observers never watch attributes.
+  contentObserver?.disconnect();
+  for (const scope of scopes) decorateTextScope(scope, draft);
+  contentObserver?.observe(observedContentRoot, { childList: true, characterData: true, subtree: true });
 }
 
 structureObserver = new MutationObserver((records) => {
@@ -2170,12 +2257,13 @@ structureObserver = new MutationObserver((records) => {
 });
 
 contentObserver = new MutationObserver((records) => {
-  if (ignoringOwnMutations) return;
+  dropOrphanedCopies(records);
+  if (ignoringOwnMutations || currentInstance.stopped) return;
   if (currentChatId() !== activeChatId) {
     scheduleApply();
     return;
   }
-  scheduleDecoration(records);
+  decorateChanges(records);
 });
 
 function handleToolbarViewportChange() {
@@ -2214,7 +2302,6 @@ function stopRuntime() {
   if (applyFrame) cancelAnimationFrame(applyFrame);
   if (previewFrame) cancelAnimationFrame(previewFrame);
   if (navigationFrame) cancelAnimationFrame(navigationFrame);
-  if (decorationFrame) cancelAnimationFrame(decorationFrame);
   if (topbarTimer) marinara.clearTimeout(topbarTimer);
   presetImportInput?.remove();
   presetImportInput = null;
